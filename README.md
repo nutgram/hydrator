@@ -292,6 +292,63 @@ final class RecaptchaVerificationResult {
 }
 ```
 
+## Union types
+
+A union-typed property needs a resolver attribute that picks which of its types to hydrate.
+
+### Enum or scalar
+
+`EnumOrScalar` hydrates the enum when the value is one of its cases, and otherwise the scalar type that matches the
+value. The enum must be the first type of the union.
+
+```php
+use SergiX44\Hydrator\Resolver\EnumOrScalar;
+
+#[EnumOrScalar]
+public Status|string $status;
+```
+
+```php
+['status' => 1]         // Status::ENABLED
+['status' => 'unknown'] // 'unknown'
+```
+
+### Custom resolver
+
+Extend `UnionResolver` and override `resolveValue()`. It receives the property's value (`null` when the key is missing,
+check `$data` to tell the two apart) and `$data`, the whole object the property belongs to.
+
+```php
+use Attribute;
+use ReflectionType;
+use RuntimeException;
+use SergiX44\Hydrator\Annotation\UnionResolver;
+
+#[Attribute(Attribute::TARGET_PROPERTY)]
+class TextResolver extends UnionResolver
+{
+    public function resolveValue(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
+    {
+        $wanted = is_string($value) ? 'string' : FormattedText::class;
+
+        foreach ($propertyTypes as $type) {
+            if ($type->getName() === $wanted) {
+                return $type;
+            }
+        }
+
+        throw new RuntimeException("Unable to resolve $propertyName");
+    }
+}
+```
+
+```php
+#[TextResolver]
+public string|FormattedText $text;
+```
+
+PHP lists the union's class types before the built-in ones, so match the types by name, not by position.
+
 ## Examples
 
 ```php

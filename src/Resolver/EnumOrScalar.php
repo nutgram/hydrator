@@ -11,7 +11,7 @@ use SergiX44\Hydrator\Exception\UnsupportedPropertyTypeException;
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class EnumOrScalar extends UnionResolver
 {
-    public function resolve(string $propertyName, array $propertyTypes, array $data): ReflectionType
+    public function resolveValue(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
     {
         $enum = array_shift($propertyTypes);
         if (empty($propertyTypes)) {
@@ -29,7 +29,11 @@ class EnumOrScalar extends UnionResolver
             );
         }
 
-        $value = array_key_exists($propertyName, $data) ? $data[$propertyName] : array_shift($data);
+        // the hydrator throws or keeps the default for a missing key, so the returned type is never used
+        if (!array_key_exists($propertyName, $data)) {
+            return $enum;
+        }
+
         if ((is_string($value) || is_int($value)) && $enumClass::tryFrom($value) !== null) {
             return $enum;
         }

@@ -5,6 +5,9 @@ namespace SergiX44\Hydrator\Tests;
 use Illuminate\Container\Container;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use ReflectionType;
+use SergiX44\Hydrator\Annotation\UnionResolver;
 use SergiX44\Hydrator\Exception;
 use SergiX44\Hydrator\Exception\InvalidObjectException;
 use SergiX44\Hydrator\Hydrator;
@@ -14,6 +17,7 @@ use SergiX44\Hydrator\Tests\Fixtures\DI\Leaves;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Sun;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Tree;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Wood;
+use SergiX44\Hydrator\Tests\Fixtures\FormattedText;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithAbstract;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithArrayOfAbstracts;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithInvalidAbstract;
@@ -1129,5 +1133,86 @@ class HydratorTest extends TestCase
         $this->assertInstanceOf(ObjectWithLabels::class, $items);
         $this->assertInstanceOf(SmallLabel::class, $items->labels[0]);
         $this->assertSame('apple', $items->labels[0]->name);
+    }
+
+    public function testUnionResolverReceivesObjectValueWithSameKey(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['type' => 'italic', 'text' => 'x'],
+        ]);
+
+        $this->assertInstanceOf(FormattedText::class, $o->text);
+        $this->assertSame('italic', $o->text->type);
+        $this->assertSame('x', $o->text->text);
+    }
+
+    public function testUnionResolverReceivesStringValue(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, ['type' => 'paragraph', 'text' => 'x']);
+
+        $this->assertSame('x', $o->text);
+    }
+
+    public function testUnionResolverReceivesListValue(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['a ', ['type' => 'bold', 'text' => 'x']],
+        ]);
+
+        $this->assertSame('a ', $o->text[0]);
+        $this->assertInstanceOf(FormattedText::class, $o->text[1]);
+        $this->assertSame('x', $o->text[1]->text);
+    }
+
+    public function testUnionResolverReceivesNestedObjectValues(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['a ', ['type' => 'bold', 'text' => ['type' => 'italic', 'text' => 'x']]],
+        ]);
+
+        $this->assertInstanceOf(FormattedText::class, $o->text[1]->text);
+        $this->assertSame('x', $o->text[1]->text->text);
+
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['type' => 'italic', 'text' => ['a ', ['type' => 'bold', 'text' => 'b']]],
+        ]);
+
+        $this->assertSame('a ', $o->text->text[0]);
+        $this->assertSame('b', $o->text->text[1]->text);
+    }
+
+    public function testUnionResolverDefaultPassesLegacyDataToResolve(): void
+    {
+        $resolver = new class() extends UnionResolver {
+            public array $received = [];
+
+            public function resolve(string $propertyName, array $propertyTypes, array $data): ReflectionType
+            {
+                $this->received = $data;
+
+                return $propertyTypes[0];
+            }
+        };
+        $types = (new ReflectionProperty(FormattedText::class, 'text'))->getType()->getTypes();
+
+        $parent = ['type' => 'paragraph', 'text' => 'x'];
+        $resolver->resolveValue('text', $types, 'x', $parent);
+        $this->assertSame($parent, $resolver->received);
+
+        $value = ['type' => 'italic', 'text' => 'x'];
+        $resolver->resolveValue('text', $types, $value, ['type' => 'paragraph', 'text' => $value]);
+        $this->assertSame($value, $resolver->received);
+    }
+
+    public function testHydrateEnumOrScalarMissingOptionalValue(): void
+    {
+        $o = (new Hydrator())->hydrate(Fixtures\ObjectWithOptionalEnumUnion::class, ['other' => [1]]);
+
+        $this->assertSame([1], $o->other);
+        $this->assertSame(Fixtures\StringableEnum::foo, $o->value);
     }
 }

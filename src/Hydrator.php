@@ -119,10 +119,11 @@ class Hydrator implements HydratorInterface
                     ReflectionAttribute::IS_INSTANCEOF
                 );
                 if (isset($resolver)) {
-                    $propertyType = $resolver->resolve(
+                    $propertyType = $resolver->resolveValue(
                         $key,
                         $propertyType->getTypes(),
-                        isset($data[$key]) && is_array($data[$key]) ? $data[$key] : $data
+                        $data[$key] ?? null,
+                        $data
                     );
                 } else {
                     throw new Exception\UnsupportedPropertyTypeException(sprintf(
