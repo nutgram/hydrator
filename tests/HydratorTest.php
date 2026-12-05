@@ -14,6 +14,7 @@ use SergiX44\Hydrator\Tests\Fixtures\DI\Leaves;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Sun;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Tree;
 use SergiX44\Hydrator\Tests\Fixtures\DI\Wood;
+use SergiX44\Hydrator\Tests\Fixtures\FormattedText;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithAbstract;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithArrayOfAbstracts;
 use SergiX44\Hydrator\Tests\Fixtures\ObjectWithInvalidAbstract;
@@ -1129,5 +1130,74 @@ class HydratorTest extends TestCase
         $this->assertInstanceOf(ObjectWithLabels::class, $items);
         $this->assertInstanceOf(SmallLabel::class, $items->labels[0]);
         $this->assertSame('apple', $items->labels[0]->name);
+    }
+
+    public function testUnionResolverReceivesObjectValueWithSameKey(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['type' => 'italic', 'text' => 'x'],
+        ]);
+
+        $this->assertInstanceOf(FormattedText::class, $o->text);
+        $this->assertSame('italic', $o->text->type);
+        $this->assertSame('x', $o->text->text);
+    }
+
+    public function testUnionResolverReceivesStringValue(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, ['type' => 'paragraph', 'text' => 'x']);
+
+        $this->assertSame('x', $o->text);
+    }
+
+    public function testUnionResolverReceivesListValue(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['a ', ['type' => 'bold', 'text' => 'x']],
+        ]);
+
+        $this->assertSame('a ', $o->text[0]);
+        $this->assertInstanceOf(FormattedText::class, $o->text[1]);
+        $this->assertSame('x', $o->text[1]->text);
+    }
+
+    public function testUnionResolverReceivesNestedObjectValues(): void
+    {
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['a ', ['type' => 'bold', 'text' => ['type' => 'italic', 'text' => 'x']]],
+        ]);
+
+        $this->assertInstanceOf(FormattedText::class, $o->text[1]->text);
+        $this->assertSame('x', $o->text[1]->text->text);
+
+        $o = (new Hydrator())->hydrate(FormattedText::class, [
+            'type' => 'paragraph',
+            'text' => ['type' => 'italic', 'text' => ['a ', ['type' => 'bold', 'text' => 'b']]],
+        ]);
+
+        $this->assertSame('a ', $o->text->text[0]);
+        $this->assertSame('b', $o->text->text[1]->text);
+    }
+
+    public function testUnionResolverReceivesParentObject(): void
+    {
+        $tag = ['name' => 'foo', 'price' => 1.00];
+
+        $priced = (new Hydrator())->hydrate(Fixtures\ObjectWithTagByKind::class, ['kind' => 'priced', 'tag' => $tag]);
+        $plain = (new Hydrator())->hydrate(Fixtures\ObjectWithTagByKind::class, ['kind' => 'plain', 'tag' => $tag]);
+
+        $this->assertInstanceOf(TagPrice::class, $priced->tag);
+        $this->assertInstanceOf(Tag::class, $plain->tag);
+    }
+
+    public function testUnionResolverIsSkippedForMissingValue(): void
+    {
+        $o = (new Hydrator())->hydrate(Fixtures\ObjectWithOptionalEnumUnion::class, ['other' => [1]]);
+
+        $this->assertSame([1], $o->other);
+        $this->assertSame(Fixtures\StringableEnum::foo, $o->value);
     }
 }

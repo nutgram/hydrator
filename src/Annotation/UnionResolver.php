@@ -2,30 +2,23 @@
 
 namespace SergiX44\Hydrator\Annotation;
 
-use Attribute;
-use ReflectionException;
 use ReflectionNamedType;
 use ReflectionType;
-use RuntimeException;
 
 /**
- * @Annotation
- * @Target({"PROPERTY"})
+ * Base class of the attributes that pick which type to hydrate a union-typed property with.
  */
-#[Attribute(Attribute::TARGET_PROPERTY)]
-class UnionResolver
+abstract class UnionResolver
 {
     /**
-     * @param string                $propertyName
-     * @param ReflectionNamedType[] $propertyTypes
-     * @param array                 $data
+     * Called only when $data contains the property.
      *
-     * @throws ReflectionException
+     * @param string                $propertyName  The key read from $data (the alias, if one is used)
+     * @param ReflectionNamedType[] $propertyTypes
+     * @param mixed                 $value         The property's value
+     * @param array                 $data          The whole object the property belongs to
      *
      * @return ReflectionType
      */
-    public function resolve(string $propertyName, array $propertyTypes, array $data): ReflectionType
-    {
-        throw new RuntimeException('This class is meant to be extended to provide your own UnionResolver logic.');
-    }
+    abstract public function resolve(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType;
 }
