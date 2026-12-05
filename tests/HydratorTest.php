@@ -5,9 +5,6 @@ namespace SergiX44\Hydrator\Tests;
 use Illuminate\Container\Container;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
-use ReflectionType;
-use SergiX44\Hydrator\Annotation\UnionResolver;
 use SergiX44\Hydrator\Exception;
 use SergiX44\Hydrator\Exception\InvalidObjectException;
 use SergiX44\Hydrator\Hydrator;
@@ -1185,30 +1182,18 @@ class HydratorTest extends TestCase
         $this->assertSame('b', $o->text->text[1]->text);
     }
 
-    public function testUnionResolverDefaultPassesLegacyDataToResolve(): void
+    public function testUnionResolverReceivesParentObject(): void
     {
-        $resolver = new class() extends UnionResolver {
-            public array $received = [];
+        $tag = ['name' => 'foo', 'price' => 1.00];
 
-            public function resolve(string $propertyName, array $propertyTypes, array $data): ReflectionType
-            {
-                $this->received = $data;
+        $priced = (new Hydrator())->hydrate(Fixtures\ObjectWithTagByKind::class, ['kind' => 'priced', 'tag' => $tag]);
+        $plain = (new Hydrator())->hydrate(Fixtures\ObjectWithTagByKind::class, ['kind' => 'plain', 'tag' => $tag]);
 
-                return $propertyTypes[0];
-            }
-        };
-        $types = (new ReflectionProperty(FormattedText::class, 'text'))->getType()->getTypes();
-
-        $parent = ['type' => 'paragraph', 'text' => 'x'];
-        $resolver->resolveValue('text', $types, 'x', $parent);
-        $this->assertSame($parent, $resolver->received);
-
-        $value = ['type' => 'italic', 'text' => 'x'];
-        $resolver->resolveValue('text', $types, $value, ['type' => 'paragraph', 'text' => $value]);
-        $this->assertSame($value, $resolver->received);
+        $this->assertInstanceOf(TagPrice::class, $priced->tag);
+        $this->assertInstanceOf(Tag::class, $plain->tag);
     }
 
-    public function testHydrateEnumOrScalarMissingOptionalValue(): void
+    public function testUnionResolverIsSkippedForMissingValue(): void
     {
         $o = (new Hydrator())->hydrate(Fixtures\ObjectWithOptionalEnumUnion::class, ['other' => [1]]);
 

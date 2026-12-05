@@ -315,8 +315,9 @@ public Status|string $status;
 
 ### Custom resolver
 
-Extend `UnionResolver` and override `resolveValue()`. It receives the property's value (`null` when the key is missing,
-check `$data` to tell the two apart) and `$data`, the whole object the property belongs to.
+Extend `UnionResolver`, implement `resolve()` and mark the class as a property attribute. `resolve()` receives the
+property's value and `$data`, the whole object the property belongs to. It is called only when `$data` contains the
+property: a missing property is reported as required, or keeps its default value.
 
 ```php
 use Attribute;
@@ -327,7 +328,7 @@ use SergiX44\Hydrator\Annotation\UnionResolver;
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class TextResolver extends UnionResolver
 {
-    public function resolveValue(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
+    public function resolve(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
     {
         $wanted = is_string($value) ? 'string' : FormattedText::class;
 

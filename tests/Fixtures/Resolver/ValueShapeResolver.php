@@ -13,7 +13,7 @@ use SergiX44\Hydrator\Annotation\UnionResolver;
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class ValueShapeResolver extends UnionResolver
 {
-    public function resolveValue(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
+    public function resolve(string $propertyName, array $propertyTypes, mixed $value, array $data): ReflectionType
     {
         foreach ($propertyTypes as $type) {
             $matches = match ($type->getName()) {

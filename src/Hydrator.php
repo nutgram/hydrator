@@ -118,19 +118,17 @@ class Hydrator implements HydratorInterface
                     UnionResolver::class,
                     ReflectionAttribute::IS_INSTANCEOF
                 );
-                if (isset($resolver)) {
-                    $propertyType = $resolver->resolveValue(
-                        $key,
-                        $propertyType->getTypes(),
-                        $data[$key] ?? null,
-                        $data
-                    );
-                } else {
+                if (!isset($resolver)) {
                     throw new Exception\UnsupportedPropertyTypeException(sprintf(
                         'The %s.%s property cannot be hydrated automatically. Please define an union type resolver attribute or remove the union type.',
                         $class->getShortName(),
                         $property->getName()
                     ));
+                }
+
+                // a missing value is never hydrated, so there is no type to resolve
+                if (array_key_exists($key, $data)) {
+                    $propertyType = $resolver->resolve($key, $propertyType->getTypes(), $data[$key], $data);
                 }
             }
 
